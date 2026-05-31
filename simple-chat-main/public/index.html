@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Cheet Chat</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0d0f14; --surface: #161922; --surface2: #1e2230; --border: #2a2f3d;
+    --accent: #5b6af0; --accent2: #7c8cf8; --text: #e8eaf0; --text2: #8b90a8;
+    --green: #3dd68c; --red: #f06b6b; --radius: 14px;
+  }
+  html { height: 100%; height: -webkit-fill-available; }
+  body { height: 100%; height: -webkit-fill-available; font-family: 'Vazirmatn', sans-serif; background: var(--bg); color: var(--text); overflow: hidden; }
+
+  #login-screen { height: 100%; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at 30% 50%, #1a1f3a 0%, var(--bg) 60%); }
+  .login-box { background: var(--surface); border: 1px solid var(--border); border-radius: 24px; padding: 40px; width: 340px; box-shadow: 0 24px 80px rgba(0,0,0,.5); }
+  .login-box h1 { font-size: 1.6rem; font-weight: 700; margin-bottom: 8px; }
+  .login-box p { color: var(--text2); font-size: .85rem; margin-bottom: 32px; }
+  .login-box input { width: 100%; padding: 14px 16px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); font-family: inherit; font-size: 1rem; outline: none; transition: border-color .2s; }
+  .login-box input:focus { border-color: var(--accent); }
+  .btn { width: 100%; padding: 14px; margin-top: 14px; background: var(--accent); border: none; border-radius: var(--radius); color: #fff; font-family: inherit; font-size: 1rem; font-weight: 600; cursor: pointer; transition: background .2s; }
+  .btn:hover { background: var(--accent2); }
+
+  /* FIX 1: استفاده از dvh برای موبایل */
+  #app { display: none; height: 100dvh; flex-direction: column; }
+  #app.visible { display: flex; }
+
+  #call-bar { display: none; background: #1a2a1e; border-bottom: 1px solid #2a4a30; padding: 8px 20px; align-items: center; gap: 12px; flex-shrink: 0; min-height: 44px; }
+  #call-bar.visible { display: flex; }
+  .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: pulse 1.5s infinite; flex-shrink: 0; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+  #call-bar-name { font-size: .85rem; color: var(--green); flex: 1; }
+  .bar-btn { padding: 5px 12px; border: none; border-radius: 8px; font-family: inherit; font-size: .78rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+
+  .header { display: flex; align-items: center; gap: 12px; padding: 14px 20px; background: var(--surface); border-bottom: 1px solid var(--border); flex-shrink: 0; min-height: 56px; }
+  .header-title { font-weight: 700; font-size: 1.1rem; flex: 1; }
+  #online-badge { font-size: .8rem; color: var(--text2); background: var(--surface2); padding: 4px 12px; border-radius: 20px; border: 1px solid var(--border); white-space: nowrap; }
+  .hdr-btn { padding: 8px 14px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; color: var(--text); font-family: inherit; cursor: pointer; font-size: .85rem; white-space: nowrap; }
+  .hdr-btn:hover { background: var(--border); }
+
+  .main { display: flex; flex: 1; overflow: hidden; min-height: 0; }
+
+  #sidebar { width: 220px; background: var(--surface); border-right: 1px solid var(--border); display: none; flex-direction: column; flex-shrink: 0; }
+  #sidebar.open { display: flex; }
+  .sb-header { padding: 16px; font-size: .9rem; font-weight: 600; color: var(--text2); border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  #user-list { flex: 1; overflow-y: auto; padding: 8px; }
+  .user-item { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; transition: background .15s; }
+  .user-item:hover { background: var(--surface2); }
+  .udot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
+  .uname { font-size: .88rem; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ucall { padding: 4px 10px; background: var(--green); border: none; border-radius: 8px; color: #fff; font-size: .75rem; cursor: pointer; flex-shrink: 0; }
+  .ucall:hover { background: #2dba76; }
+  .ucall.me { background: var(--surface2); color: var(--text2); pointer-events: none; }
+
+  .chat-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+  #messages { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  #messages::-webkit-scrollbar { width: 4px; }
+  #messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .msg { display: flex; gap: 10px; animation: up .2s ease; }
+  @keyframes up { from{opacity:0;transform:translateY(8px)} to{opacity:1} }
+  .msg.own { flex-direction: row-reverse; }
+  .av { width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: .8rem; font-weight: 700; color: #fff; }
+  .bubble {
+    max-width: 65%;
+    padding: 10px 14px;
+    border-radius: 16px;
+    background: var(--surface2);
+    line-height: 1.6;
+    font-size: .9rem;
+    /* FIX 2: درست کردن شکستن کلمات */
+    overflow-wrap: break-word;
+    word-break: normal;
+    white-space: pre-wrap;
+  }
+  .msg.own .bubble { background: var(--accent); border-radius: 16px 4px 16px 16px; }
+  .msg:not(.own) .bubble { border-radius: 4px 16px 16px 16px; }
+  .mname { font-size: .72rem; font-weight: 600; margin-bottom: 3px; opacity: .8; }
+  .mtime { font-size: .68rem; color: var(--text2); margin-top: 4px; }
+  .sysmsg { text-align: center; font-size: .75rem; color: var(--text2); padding: 4px 0; }
+
+  .input-bar { padding: 12px 16px; background: var(--surface); border-top: 1px solid var(--border); display: flex; gap: 10px; flex-shrink: 0; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  #msg-input { flex: 1; padding: 12px 16px; background: var(--surface2); border: 1px solid var(--border); border-radius: 24px; color: var(--text); font-family: inherit; font-size: 16px; outline: none; transition: border-color .2s; min-width: 0; }
+  #msg-input:focus { border-color: var(--accent); }
+  .send-btn { padding: 12px 18px; background: var(--accent); border: none; border-radius: 24px; color: #fff; font-family: inherit; cursor: pointer; font-size: .9rem; font-weight: 600; flex-shrink: 0; }
+  .send-btn:hover { background: var(--accent2); }
+
+  #overlay { display: none; position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,.7); backdrop-filter: blur(8px); align-items: center; justify-content: center; padding: 20px; }
+  #overlay.visible { display: flex; }
+  .call-box { background: var(--surface); border: 1px solid var(--border); border-radius: 24px; padding: 36px; text-align: center; width: 100%; max-width: 300px; }
+  .cav { width: 72px; height: 72px; border-radius: 50%; margin: 0 auto 16px; display: flex; align-items: center; justify-content: center; font-size: 1.8rem; font-weight: 700; background: var(--accent); color: #fff; }
+  .cname { font-size: 1.2rem; font-weight: 700; margin-bottom: 6px; }
+  .cstatus { color: var(--text2); font-size: .85rem; margin-bottom: 24px; }
+  .cactions { display: flex; gap: 12px; justify-content: center; }
+  .cbtn { width: 52px; height: 52px; border-radius: 50%; border: none; font-size: 1.3rem; cursor: pointer; transition: transform .15s; }
+  .cbtn:hover { transform: scale(1.1); }
+  .cbtn.accept { background: var(--green); }
+  .cbtn.reject { background: var(--red); }
+
+  /* موبایل */
+  @media (max-width: 500px) {
+    #sidebar { width: 180px; }
+    .bubble { max-width: 80%; }
+    .header { padding: 12px 14px; }
+    .header-title { font-size: 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<div id="login-screen">
+  <div class="login-box">
+    <h1>💬 چیت چت</h1>
+    <p>اسمت رو وارد کن و وارد شو</p>
+    <input id="name-input" type="text" placeholder="اسم شما" maxlength="20" autofocus>
+    <button class="btn" onclick="joinChat()">ورود به چیت چت</button>
+  </div>
+</div>
+
+<div id="app">
+  <div id="call-bar">
+    <div class="pulse"></div>
+    <span id="call-bar-name"></span>
+    <button class="bar-btn" id="mute-btn" style="background:var(--surface2);color:var(--text);border:1px solid var(--border)" onclick="toggleMute()">🎙️ بی‌صدا</button>
+    <button class="bar-btn" style="background:var(--red);color:#fff" onclick="endCall()">قطع</button>
+  </div>
+  <div class="header">
+    <span class="header-title">💬 چیت چت</span>
+    <span id="online-badge">۰ آنلاین</span>
+    <button class="hdr-btn" onclick="document.getElementById('sidebar').classList.toggle('open')">👥 کاربران</button>
+  </div>
+  <div class="main">
+    <div id="sidebar">
+      <div class="sb-header">کاربران آنلاین</div>
+      <div id="user-list"></div>
+    </div>
+    <div class="chat-area">
+      <div id="messages"></div>
+      <div class="input-bar">
+        <input id="msg-input" type="text" placeholder="پیام بنویس..." maxlength="500"
+               onkeydown="if(event.key==='Enter')sendMsg()">
+        <button class="send-btn" onclick="sendMsg()">ارسال</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="overlay">
+  <div class="call-box">
+    <div class="cav" id="cav"></div>
+    <div class="cname" id="cname"></div>
+    <div class="cstatus" id="cstatus"></div>
+    <div class="cactions" id="cactions"></div>
+  </div>
+</div>
+
+<audio id="remote-audio" autoplay playsinline></audio>
+
+<script>
+const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+const WS_URL = (location.protocol==='https:'?'wss':'ws')+'://'+location.host+'/ws';
+
+let ws, myId, myName, myColor;
+let pc = null, localStream = null, isMuted = false;
+let pendingOffer = null, callerInfo = null;
+
+function joinChat() {
+  const name = document.getElementById('name-input').value.trim();
+  if (!name) return;
+  myName = name;
+  ws = new WebSocket(WS_URL);
+  ws.onopen = () => ws.send(JSON.stringify({ type: 'join', name }));
+  ws.onmessage = e => handle(JSON.parse(e.data));
+  ws.onclose = () => sysMsg('اتصال قطع شد');
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').classList.add('visible');
+  document.getElementById('msg-input').focus();
+}
+
+function handle(d) {
+  if (d.type === 'init') { myId = d.id; myColor = d.color; d.history.forEach(renderMsg); scrollBot(); }
+  else if (d.type === 'msg') renderMsg(d);
+  else if (d.type === 'system') sysMsg(d.text);
+  else if (d.type === 'users') renderUsers(d.users);
+  else if (d.type === 'call_request') onCallRequest(d);
+  else if (d.type === 'call_response') onCallResponse(d);
+  else if (d.type === 'webrtc_offer') onOffer(d);
+  else if (d.type === 'webrtc_answer') onAnswer(d);
+  else if (d.type === 'webrtc_ice') onIce(d);
+  else if (d.type === 'call_end') endCall(true);
+}
+
+function send(data) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(data)); }
+
+function sendMsg() {
+  const inp = document.getElementById('msg-input');
+  const text = inp.value.trim();
+  if (!text) return;
+  send({ type: 'msg', text });
+  inp.value = '';
+}
+
+function renderMsg(d) {
+  const box = document.getElementById('messages');
+  const own = d.name === myName;
+  const t = new Date(d.time).toLocaleTimeString('fa', { hour: '2-digit', minute: '2-digit' });
+  const el = document.createElement('div');
+  el.className = 'msg' + (own ? ' own' : '');
+  const textNode = document.createElement('div');
+  textNode.className = 'bubble';
+  textNode.textContent = d.text;
+  el.innerHTML = `<div class="av" style="background:${d.color}">${esc(d.name[0].toUpperCase())}</div><div></div>`;
+  const wrapper = el.querySelector('div:last-child');
+  if (!own) {
+    const nameEl = document.createElement('div');
+    nameEl.className = 'mname';
+    nameEl.style.color = d.color;
+    nameEl.textContent = d.name;
+    wrapper.appendChild(nameEl);
+  }
+  wrapper.appendChild(textNode);
+  const timeEl = document.createElement('div');
+  timeEl.className = 'mtime';
+  timeEl.textContent = t;
+  wrapper.appendChild(timeEl);
+  box.appendChild(el);
+  scrollBot();
+}
+
+function sysMsg(text) {
+  const el = document.createElement('div');
+  el.className = 'sysmsg';
+  el.textContent = '— ' + text + ' —';
+  document.getElementById('messages').appendChild(el);
+  scrollBot();
+}
+
+function scrollBot() { const b = document.getElementById('messages'); b.scrollTop = b.scrollHeight; }
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function renderUsers(users) {
+  document.getElementById('online-badge').textContent = users.length + ' آنلاین';
+  const list = document.getElementById('user-list');
+  list.innerHTML = '';
+  users.forEach(u => {
+    const me = u.name === myName;
+    const el = document.createElement('div');
+    el.className = 'user-item';
+    el.innerHTML = `
+      <div class="av" style="background:${u.color};width:28px;height:28px;font-size:.7rem">${esc(u.name[0].toUpperCase())}</div>
+      <div class="udot"></div>
+      <span class="uname">${esc(u.name)}</span>
+      <button class="ucall${me?' me':''}">${me ? 'من' : '📞'}</button>`;
+    if (!me) el.querySelector('.ucall').onclick = () => startCall(u.id, u.name);
+    list.appendChild(el);
+  });
+}
+
+async function startCall(targetId, targetName) {
+  if (pc) return;
+  try { localStream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch { alert('دسترسی به میکروفن داده نشد'); return; }
+  pc = new RTCPeerConnection(ICE);
+  localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+  pc.onicecandidate = e => { if (e.candidate) send({ type: 'webrtc_ice', targetId, candidate: e.candidate }); };
+  pc.ontrack = e => { document.getElementById('remote-audio').srcObject = e.streams[0]; };
+  pc.onconnectionstatechange = () => { if (['disconnected','failed','closed'].includes(pc.connectionState)) endCall(true); };
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  send({ type: 'call_request', targetId, fromName: myName });
+  send({ type: 'webrtc_offer', targetId, offer });
+  showOverlay(targetName, 'در حال زنگ زدن...', `<button class="cbtn reject" onclick="cancelCall('${targetId}')">❌</button>`);
+  callerInfo = { targetId, targetName };
+}
+
+function cancelCall(targetId) {
+  send({ type: 'call_end', targetId });
+  cleanPc();
+  closeOverlay();
+}
+
+function onCallRequest(d) {
+  callerInfo = { targetId: d.fromId, targetName: d.fromName };
+  showOverlay(d.fromName, 'تماس ورودی...', `
+    <button class="cbtn accept" onclick="acceptCall()">✅</button>
+    <button class="cbtn reject" onclick="rejectCall()">❌</button>`);
+}
+
+async function acceptCall() {
+  if (!callerInfo) return;
+  try { localStream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch { rejectCall(); alert('دسترسی به میکروفن داده نشد'); return; }
+  pc = new RTCPeerConnection(ICE);
+  localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+  pc.onicecandidate = e => { if (e.candidate) send({ type: 'webrtc_ice', targetId: callerInfo.targetId, candidate: e.candidate }); };
+  pc.ontrack = e => { document.getElementById('remote-audio').srcObject = e.streams[0]; };
+  pc.onconnectionstatechange = () => { if (['disconnected','failed','closed'].includes(pc.connectionState)) endCall(true); };
+  if (pendingOffer) {
+    await pc.setRemoteDescription(new RTCSessionDescription(pendingOffer));
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    send({ type: 'webrtc_answer', targetId: callerInfo.targetId, answer });
+    send({ type: 'call_response', targetId: callerInfo.targetId, accepted: true });
+    pendingOffer = null;
+  }
+  closeOverlay();
+  showCallBar(callerInfo.targetName);
+}
+
+function rejectCall() {
+  if (callerInfo) send({ type: 'call_end', targetId: callerInfo.targetId });
+  callerInfo = null; pendingOffer = null;
+  closeOverlay();
+}
+
+function onCallResponse(d) {
+  if (!d.accepted) { sysMsg('تماس رد شد'); cleanPc(); closeOverlay(); return; }
+  closeOverlay();
+  if (callerInfo) showCallBar(callerInfo.targetName);
+}
+
+async function onOffer(d) { pendingOffer = d.offer; }
+
+async function onAnswer(d) {
+  if (!pc) return;
+  await pc.setRemoteDescription(new RTCSessionDescription(d.answer));
+}
+
+async function onIce(d) {
+  if (!pc || !d.candidate) return;
+  try { await pc.addIceCandidate(new RTCIceCandidate(d.candidate)); } catch {}
+}
+
+function toggleMute() {
+  if (!localStream) return;
+  isMuted = !isMuted;
+  localStream.getAudioTracks().forEach(t => { t.enabled = !isMuted; });
+  document.getElementById('mute-btn').textContent = isMuted ? '🔇 برگردان' : '🎙️ بی‌صدا';
+}
+
+function endCall(silent = false) {
+  if (callerInfo && !silent) send({ type: 'call_end', targetId: callerInfo.targetId });
+  cleanPc();
+  document.getElementById('remote-audio').srcObject = null;
+  document.getElementById('call-bar').classList.remove('visible');
+  isMuted = false;
+  callerInfo = null;
+  if (!silent) sysMsg('تماس قطع شد');
+}
+
+function cleanPc() {
+  if (pc) { pc.close(); pc = null; }
+  if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+}
+
+function showOverlay(name, status, btns) {
+  document.getElementById('cav').textContent = name[0].toUpperCase();
+  document.getElementById('cname').textContent = name;
+  document.getElementById('cstatus').textContent = status;
+  document.getElementById('cactions').innerHTML = btns;
+  document.getElementById('overlay').classList.add('visible');
+}
+
+function closeOverlay() { document.getElementById('overlay').classList.remove('visible'); }
+
+function showCallBar(name) {
+  document.getElementById('call-bar-name').textContent = '📞 در حال مکالمه با ' + name;
+  document.getElementById('call-bar').classList.add('visible');
+}
+
+document.getElementById('name-input').addEventListener('keydown', e => { if (e.key === 'Enter') joinChat(); });
+</script>
+</body>
+</html>

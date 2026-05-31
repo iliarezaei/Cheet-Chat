@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>cheetchat // terminal</title>
+
+<!-- PWA -->
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#00ff88">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="cheetchat">
+<link rel="apple-touch-icon" href="/icon-192.png">
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Vazirmatn:wght@300;400;500;600&display=swap');
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:       #080b0f;
+  --bg2:      #0d1117;
+  --bg3:      #111820;
+  --border:   #1e2d3d;
+  --border2:  #243040;
+  --green:    #00ff88;
+  --green2:   #00cc6a;
+  --green-dim:#00ff8820;
+  --cyan:     #00d4ff;
+  --yellow:   #ffd700;
+  --red:      #ff4466;
+  --text:     #c9d1d9;
+  --text2:    #586069;
+  --text3:    #8b949e;
+  --mono:     'JetBrains Mono', monospace;
+  --fa:       'Vazirmatn', sans-serif;
+}
+
+html { height: 100%; height: -webkit-fill-available; }
+body {
+  height: 100%; height: -webkit-fill-available;
+  font-family: var(--mono);
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  cursor: default;
+}
+
+/* scanline overlay */
+body::after {
+  content: '';
+  position: fixed; inset: 0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,.03) 2px, rgba(0,0,0,.03) 4px);
+  pointer-events: none;
+  z-index: 9999;
+}
+
+/* ── LOGIN ── */
+#login-screen {
+  height: 100%; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at 20% 50%, #0a1a0f 0%, var(--bg) 70%);
+}
+
+.login-box {
+  width: 440px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: 0 0 60px rgba(0,255,136,.06), 0 0 0 1px var(--border);
+}
+
+.titlebar {
+  background: var(--bg3);
+  border-bottom: 1px solid var(--border);
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: .72rem;
+  color: var(--text2);
+  letter-spacing: .05em;
+}
+.dot { width: 10px; height: 10px; border-radius: 50%; }
+.dot.r { background: #ff5f56; }
+.dot.y { background: #ffbd2e; }
+.dot.g { background: #27c93f; }
+.titlebar span { margin-right: auto; }
+
+.login-body { padding: 32px 28px 28px; }
+
+.prompt-line {
+  display: flex; align-items: center; gap: 8px;
+  margin-bottom: 24px;
+}
+.prompt-line .ps1 { color: var(--green); font-size: .85rem; white-space: nowrap; }
+.prompt-line .cmd { color: var(--cyan); font-size: .85rem; }
+
+.field-label {
+  font-size: .7rem;
+  color: var(--text2);
+  letter-spacing: .08em;
+  margin-bottom: 6px;
+  text-transform: uppercase;
+}
+
+.terminal-input-wrap {
+  display: flex; align-items: center;
+  background: var(--bg); border: 1px solid var(--border2);
+  border-radius: 3px; padding: 0 12px;
+  margin-bottom: 20px;
+  transition: border-color .15s;
+}
+.terminal-input-wrap:focus-within { border-color: var(--green); box-shadow: 0 0 0 2px var(--green-dim); }
+.terminal-input-wrap .caret { color: var(--green); font-size: .9rem; margin-left: 8px; user-select:none; }
+
+.login-box input {
+  flex: 1; padding: 12px 0;
+  background: transparent; border: none;
+  color: var(--green); font-family: var(--mono); font-size: .9rem;
+  outline: none; caret-color: var(--green);
+  direction: ltr;
+}
+.login-box input::placeholder { color: var(--text2); }
+
+.login-btn {
+  width: 100%; padding: 12px;
+  background: transparent;
+  border: 1px solid var(--green);
+  border-radius: 3px;
+  color: var(--green); font-family: var(--mono); font-size: .85rem;
+  cursor: pointer; letter-spacing: .05em;
+  transition: background .15s, box-shadow .15s;
+  position: relative; overflow: hidden;
+}
+.login-btn::before {
+  content: ''; position: absolute; inset: 0;
+  background: var(--green-dim); opacity: 0; transition: opacity .15s;
+}
+.login-btn:hover::before { opacity: 1; }
+.login-btn:hover { box-shadow: 0 0 16px rgba(0,255,136,.2); }
+
+.login-error {
+  font-size: .72rem; color: var(--red);
+  margin-top: 10px; min-height: 18px;
+  font-family: var(--mono);
+}
+.login-error::before { content: '// '; color: var(--text2); }
+
+/* ── APP ── */
+#app { display: none; height: 100dvh; flex-direction: column; }
+#app.visible { display: flex; }
+
+/* topbar */
+.topbar {
+  display: flex; align-items: center; gap: 0;
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0; min-height: 38px;
+  font-size: .72rem;
+}
+
+.tab {
+  padding: 0 20px; height: 38px; display: flex; align-items: center;
+  gap: 8px; border-left: 1px solid var(--border);
+  color: var(--text2); white-space: nowrap;
+  position: relative;
+}
+.tab.active {
+  color: var(--text); background: var(--bg);
+  border-bottom: 2px solid var(--green);
+}
+.tab .tab-icon { font-size: .75rem; }
+.tab-spacer { flex: 1; border-left: none; }
+
+#online-badge {
+  padding: 0 16px; color: var(--green); font-size: .7rem;
+  display: flex; align-items: center; gap: 6px;
+}
+#online-badge::before {
+  content: ''; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 6px var(--green);
+  animation: blink 2s infinite;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+.hdr-btn {
+  padding: 0 16px; height: 38px; background: none;
+  border: none; border-left: 1px solid var(--border);
+  color: var(--text2); font-family: var(--mono); font-size: .7rem;
+  cursor: pointer; transition: color .15s, background .15s;
+  white-space: nowrap;
+}
+.hdr-btn:hover { color: var(--text); background: var(--bg3); }
+
+/* call bar */
+#call-bar {
+  display: none; align-items: center; gap: 10px;
+  background: #0a1f0f; border-bottom: 1px solid #1a4a2a;
+  padding: 6px 16px; flex-shrink: 0; min-height: 36px;
+  font-family: var(--mono); font-size: .72rem;
+}
+#call-bar.visible { display: flex; }
+.pulse-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: blink 1.2s infinite; }
+#call-bar-name { color: var(--green); flex: 1; }
+#call-bar-name::before { content: '$ '; color: var(--text2); }
+.bar-btn {
+  padding: 4px 10px; border-radius: 2px; font-family: var(--mono); font-size: .68rem;
+  font-weight: 500; cursor: pointer; border: none; letter-spacing: .03em;
+}
+
+/* main layout */
+.main { display: flex; flex: 1; overflow: hidden; min-height: 0; }
+
+/* sidebar */
+#sidebar {
+  width: 220px; background: var(--bg2);
+  border-left: 1px solid var(--border);
+  display: none; flex-direction: column; flex-shrink: 0;
+}
+#sidebar.open { display: flex; }
+
+.sb-header {
+  padding: 10px 14px 8px;
+  font-size: .65rem; color: var(--text2);
+  letter-spacing: .1em; text-transform: uppercase;
+  border-bottom: 1px solid var(--border);
+}
+.sb-header::before { content: '# '; color: var(--green); }
+
+#user-list { flex: 1; overflow-y: auto; padding: 6px; }
+.user-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 10px; border-radius: 2px;
+  transition: background .1s; font-size: .75rem; cursor: default;
+}
+.user-item:hover { background: var(--bg3); }
+.u-prefix { color: var(--green); font-size: .7rem; }
+.uname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.uname.is-me { color: var(--cyan); }
+.ucall {
+  padding: 2px 8px; background: transparent;
+  border: 1px solid var(--border2); border-radius: 2px;
+  color: var(--green); font-family: var(--mono); font-size: .65rem;
+  cursor: pointer; transition: all .1s; flex-shrink: 0;
+}
+.ucall:hover { background: var(--green-dim); border-color: var(--green); }
+.ucall.me { color: var(--text2); border-color: transparent; pointer-events: none; font-style: italic; }
+
+/* chat */
+.chat-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+
+#messages {
+  flex: 1; overflow-y: auto;
+  padding: 14px 0;
+  display: flex; flex-direction: column; gap: 0;
+  min-height: 0; font-size: .8rem;
+}
+#messages::-webkit-scrollbar { width: 3px; }
+#messages::-webkit-scrollbar-thumb { background: var(--border2); }
+
+.msg {
+  display: flex; gap: 0;
+  padding: 3px 16px;
+  animation: fadein .15s ease;
+  line-height: 1.7;
+  border-left: 2px solid transparent;
+  transition: background .1s;
+}
+.msg:hover { background: var(--bg2); }
+.msg.own { border-left-color: var(--green); }
+@keyframes fadein { from{opacity:0;transform:translateX(-4px)} to{opacity:1} }
+
+.msg-meta {
+  flex-shrink: 0; width: 160px; display: flex;
+  align-items: baseline; gap: 6px;
+  font-size: .68rem; padding-top: 1px;
+}
+.msg-meta .mtime { color: var(--text2); font-size: .62rem; }
+.msg-meta .mname { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg-meta .arrow { color: var(--text2); flex-shrink: 0; }
+
+.msg-content {
+  flex: 1; color: var(--text);
+  overflow-wrap: break-word;
+  word-break: break-word;
+  white-space: normal;
+  min-width: 0;
+}
+.msg.own .msg-content { color: #e0ffe0; }
+
+.sysmsg {
+  padding: 4px 16px;
+  font-size: .65rem; color: var(--text2);
+  font-family: var(--mono); letter-spacing: .04em;
+}
+.sysmsg::before { content: '// '; color: var(--border2); }
+
+/* input */
+.input-bar {
+  border-top: 1px solid var(--border);
+  background: var(--bg2);
+  padding: 0 0 0 0;
+  flex-shrink: 0;
+  padding-bottom: max(0px, env(safe-area-inset-bottom));
+}
+
+.input-inner {
+  display: flex; align-items: center;
+  padding: 10px 14px; gap: 10px;
+}
+
+.input-prompt { color: var(--green); font-size: .8rem; white-space: nowrap; flex-shrink: 0; }
+
+#msg-input {
+  flex: 1;
+  background: transparent; border: none;
+  color: var(--text); font-family: var(--mono); font-size: .82rem;
+  outline: none; caret-color: var(--green);
+  min-width: 0;
+  direction: rtl;
+}
+#msg-input::placeholder { color: var(--text2); font-style: italic; }
+
+.send-btn {
+  padding: 6px 14px; background: transparent;
+  border: 1px solid var(--border2); border-radius: 2px;
+  color: var(--text2); font-family: var(--mono); font-size: .72rem;
+  cursor: pointer; flex-shrink: 0; letter-spacing: .04em;
+  transition: all .15s;
+}
+.send-btn:hover { border-color: var(--green); color: var(--green); background: var(--green-dim); }
+
+/* overlay */
+#overlay {
+  display: none; position: fixed; inset: 0; z-index: 100;
+  background: rgba(8,11,15,.85); backdrop-filter: blur(6px);
+  align-items: center; justify-content: center; padding: 20px;
+}
+#overlay.visible { display: flex; }
+
+.call-box {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 4px; width: 100%; max-width: 340px;
+  overflow: hidden; box-shadow: 0 0 40px rgba(0,0,0,.6);
+  font-family: var(--mono);
+}
+.call-titlebar {
+  background: var(--bg3); border-bottom: 1px solid var(--border);
+  padding: 10px 16px; font-size: .7rem; color: var(--text2); letter-spacing: .06em;
+}
+.call-body { padding: 28px 24px; }
+.call-avatar {
+  width: 56px; height: 56px; border-radius: 3px;
+  margin: 0 auto 14px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.5rem; font-weight: 700; color: var(--bg);
+  background: var(--green);
+  font-family: var(--mono);
+}
+.cname {
+  font-size: 1rem; font-weight: 700; margin-bottom: 4px;
+  text-align: center; color: var(--text);
+}
+.cstatus {
+  font-size: .72rem; color: var(--text2); margin-bottom: 24px;
+  text-align: center; letter-spacing: .05em;
+}
+.cstatus::before { content: '// '; }
+.cactions { display: flex; gap: 10px; justify-content: center; }
+.cbtn {
+  padding: 8px 20px; border-radius: 2px; border: 1px solid;
+  font-family: var(--mono); font-size: .75rem; cursor: pointer;
+  transition: all .15s; letter-spacing: .04em;
+}
+.cbtn.accept { background: var(--green-dim); border-color: var(--green); color: var(--green); }
+.cbtn.accept:hover { background: var(--green); color: var(--bg); }
+.cbtn.reject { background: rgba(255,68,102,.1); border-color: var(--red); color: var(--red); }
+.cbtn.reject:hover { background: var(--red); color: #fff; }
+
+/* PWA install banner */
+#install-banner {
+  display: none; position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%);
+  background: var(--bg3); border: 1px solid var(--border2);
+  border-radius: 3px; padding: 10px 16px; z-index: 200;
+  box-shadow: 0 4px 24px rgba(0,0,0,.5);
+  align-items: center; gap: 12px; white-space: nowrap; font-size: .75rem;
+}
+#install-banner.visible { display: flex; }
+#install-banner span { color: var(--text2); }
+#install-banner span b { color: var(--green); }
+.install-btn {
+  padding: 4px 12px; background: transparent;
+  border: 1px solid var(--green); border-radius: 2px;
+  color: var(--green); font-family: var(--mono); font-size: .72rem; cursor: pointer;
+}
+.install-close {
+  background: none; border: none; color: var(--text2); cursor: pointer; font-size: .85rem;
+}
+
+@media (max-width: 560px) {
+  #sidebar { width: 180px; }
+  .msg-meta { width: 100px; }
+  .tab span { display: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <div class="login-box">
+    <div class="titlebar">
+      <div class="dot r"></div><div class="dot y"></div><div class="dot g"></div>
+      <span>cheetchat — bash</span>
+    </div>
+    <div class="login-body">
+      <div class="prompt-line">
+        <span class="ps1">user@cheetchat:~$</span>
+        <span class="cmd">./connect.sh</span>
+      </div>
+      <div class="field-label">--username</div>
+      <div class="terminal-input-wrap">
+        <span class="caret">&gt;</span>
+        <input id="name-input" type="text" placeholder="اسمت رو وارد کن" maxlength="20" autofocus autocomplete="off" spellcheck="false">
+      </div>
+      <button class="login-btn" onclick="joinChat()">[ ENTER ] // ورود</button>
+      <div class="login-error" id="login-error"></div>
+    </div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+
+  <!-- call bar -->
+  <div id="call-bar">
+    <div class="pulse-dot"></div>
+    <span id="call-bar-name"></span>
+    <button class="bar-btn" id="mute-btn"
+      style="background:var(--bg3);color:var(--text2);border:1px solid var(--border)"
+      onclick="toggleMute()">mute()</button>
+    <button class="bar-btn" style="background:rgba(255,68,102,.15);color:var(--red);border:1px solid var(--red)" onclick="endCall()">disconnect()</button>
+  </div>
+
+  <!-- topbar -->
+  <div class="topbar">
+    <div class="tab active">
+      <span class="tab-icon">💬</span>
+      <span>cheetchat.sh</span>
+    </div>
+    <div class="tab-spacer"></div>
+    <span id="online-badge">0 connected</span>
+    <button class="hdr-btn" onclick="document.getElementById('sidebar').classList.toggle('open')">users --list</button>
+  </div>
+
+  <div class="main">
+    <!-- sidebar -->
+    <div id="sidebar">
+      <div class="sb-header">connected users</div>
+      <div id="user-list"></div>
+    </div>
+
+    <!-- chat -->
+    <div class="chat-area">
+      <div id="messages"></div>
+      <div class="input-bar">
+        <div class="input-inner">
+          <span class="input-prompt" id="input-ps1">~$</span>
+          <input id="msg-input" type="text" placeholder="پیام بنویس..." maxlength="500"
+                 onkeydown="if(event.key==='Enter')sendMsg()" autocomplete="off" spellcheck="false">
+          <button class="send-btn" onclick="sendMsg()">send ↵</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CALL OVERLAY -->
+<div id="overlay">
+  <div class="call-box">
+    <div class="call-titlebar" id="call-titlebar">cheetchat — incoming call</div>
+    <div class="call-body">
+      <div class="call-avatar" id="cav"></div>
+      <div class="cname" id="cname"></div>
+      <div class="cstatus" id="cstatus"></div>
+      <div class="cactions" id="cactions"></div>
+    </div>
+  </div>
+</div>
+
+<!-- PWA INSTALL -->
+<div id="install-banner">
+  <span>📦 نصب <b>cheetchat</b> به عنوان اپ</span>
+  <button class="install-btn" onclick="installPwa()">install</button>
+  <button class="install-close" onclick="dismissInstall()">✕</button>
+</div>
+
+<audio id="remote-audio" autoplay playsinline></audio>
+
+<script>
+// ─── Config ───────────────────────────────────────────────
+const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+const WS_URL = (location.protocol==='https:'?'wss':'ws')+'://'+location.host+'/ws';
+
+// ─── State ────────────────────────────────────────────────
+let ws, myId, myName, myColor;
+let pc = null, localStream = null, isMuted = false;
+let callerInfo = null;
+let pendingOffer = null;
+let iceCandidateQueue = [];
+let remoteDescSet = false;
+
+// ─── PWA ──────────────────────────────────────────────────
+let deferredInstallPrompt = null;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); deferredInstallPrompt = e;
+  if (!localStorage.getItem('pwa-dismissed'))
+    document.getElementById('install-banner').classList.add('visible');
+});
+function installPwa() {
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  deferredInstallPrompt.userChoice.then(() => {
+    deferredInstallPrompt = null;
+    document.getElementById('install-banner').classList.remove('visible');
+  });
+}
+function dismissInstall() {
+  localStorage.setItem('pwa-dismissed','1');
+  document.getElementById('install-banner').classList.remove('visible');
+}
+
+// ─── Chat ─────────────────────────────────────────────────
+function joinChat() {
+  const name = document.getElementById('name-input').value.trim();
+  if (!name) return;
+  myName = name;
+  const errEl = document.getElementById('login-error');
+  errEl.textContent = '';
+  try { ws = new WebSocket(WS_URL); }
+  catch { errEl.textContent = 'connection refused'; return; }
+  ws.onopen = () => ws.send(JSON.stringify({ type: 'join', name }));
+  ws.onmessage = e => handle(JSON.parse(e.data));
+  ws.onerror = () => { errEl.textContent = 'socket error — retry'; };
+  ws.onclose = () => sysMsg('connection lost');
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').classList.add('visible');
+  document.getElementById('input-ps1').textContent = name + '@cc:~$';
+  document.getElementById('msg-input').focus();
+}
+
+function handle(d) {
+  if (d.type === 'init') { myId = d.id; myColor = d.color; d.history.forEach(renderMsg); scrollBot(); }
+  else if (d.type === 'msg') { renderMsg(d); scrollBot(); }
+  else if (d.type === 'system') sysMsg(d.text);
+  else if (d.type === 'users') renderUsers(d.users);
+  else if (d.type === 'call_request') onCallRequest(d);
+  else if (d.type === 'call_response') onCallResponse(d);
+  else if (d.type === 'webrtc_offer') onOffer(d);
+  else if (d.type === 'webrtc_answer') onAnswer(d);
+  else if (d.type === 'webrtc_ice') onIce(d);
+  else if (d.type === 'call_end') endCall(true);
+}
+
+function send(data) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(data)); }
+
+function sendMsg() {
+  const inp = document.getElementById('msg-input');
+  const text = inp.value.trim();
+  if (!text) return;
+  send({ type: 'msg', text });
+  inp.value = '';
+}
+
+function renderMsg(d) {
+  const box = document.getElementById('messages');
+  const own = d.id === myId || d.name === myName;
+  const t = new Date(d.time).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit', hour12: false });
+
+  const el = document.createElement('div');
+  el.className = 'msg' + (own ? ' own' : '');
+
+  const meta = document.createElement('div');
+  meta.className = 'msg-meta';
+
+  const timeEl = document.createElement('span');
+  timeEl.className = 'mtime';
+  timeEl.textContent = t;
+
+  const nameEl = document.createElement('span');
+  nameEl.className = 'mname';
+  nameEl.style.color = own ? 'var(--green)' : d.color;
+  nameEl.textContent = d.name;
+
+  const arrow = document.createElement('span');
+  arrow.className = 'arrow';
+  arrow.textContent = '›';
+
+  meta.appendChild(timeEl);
+  meta.appendChild(nameEl);
+  meta.appendChild(arrow);
+
+  const content = document.createElement('div');
+  content.className = 'msg-content';
+  content.textContent = d.text;
+
+  el.appendChild(meta);
+  el.appendChild(content);
+  box.appendChild(el);
+}
+
+function sysMsg(text) {
+  const el = document.createElement('div');
+  el.className = 'sysmsg';
+  el.textContent = text;
+  document.getElementById('messages').appendChild(el);
+  scrollBot();
+}
+
+function scrollBot() { const b = document.getElementById('messages'); b.scrollTop = b.scrollHeight; }
+
+function renderUsers(users) {
+  document.getElementById('online-badge').textContent = users.length + ' connected';
+  const list = document.getElementById('user-list');
+  list.innerHTML = '';
+  users.forEach(u => {
+    const me = u.id === myId;
+    const el = document.createElement('div');
+    el.className = 'user-item';
+    const prefix = document.createElement('span');
+    prefix.className = 'u-prefix';
+    prefix.textContent = me ? '$' : '>';
+    const name = document.createElement('span');
+    name.className = 'uname' + (me ? ' is-me' : '');
+    name.textContent = u.name;
+    const btn = document.createElement('button');
+    btn.className = 'ucall' + (me ? ' me' : '');
+    btn.textContent = me ? 'you' : 'call()';
+    if (!me) btn.onclick = () => startCall(u.id, u.name);
+    el.appendChild(prefix); el.appendChild(name); el.appendChild(btn);
+    list.appendChild(el);
+  });
+}
+
+// ─── WebRTC ───────────────────────────────────────────────
+async function flushIceQueue() {
+  while (iceCandidateQueue.length > 0) {
+    const c = iceCandidateQueue.shift();
+    try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch {}
+  }
+}
+
+function buildPeerConnection(targetId) {
+  pc = new RTCPeerConnection(ICE);
+  remoteDescSet = false; iceCandidateQueue = [];
+  localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+  pc.onicecandidate = e => { if (e.candidate) send({ type:'webrtc_ice', targetId, candidate:e.candidate }); };
+  pc.ontrack = e => { document.getElementById('remote-audio').srcObject = e.streams[0]; };
+  pc.onconnectionstatechange = () => { if (['disconnected','failed','closed'].includes(pc.connectionState)) endCall(true); };
+}
+
+async function startCall(targetId, targetName) {
+  if (pc) return;
+  try { localStream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch { alert('mic access denied'); return; }
+  buildPeerConnection(targetId);
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  send({ type:'call_request', targetId, fromName: myName });
+  send({ type:'webrtc_offer', targetId, offer });
+  showOverlay(targetName, 'dialing...', 'out', `<button class="cbtn reject" onclick="cancelCall('${targetId}')">cancel()</button>`);
+  callerInfo = { targetId, targetName };
+}
+
+function cancelCall(targetId) {
+  send({ type:'call_end', targetId });
+  cleanPc(); closeOverlay();
+}
+
+function onCallRequest(d) {
+  callerInfo = { targetId: d.fromId, targetName: d.fromName };
+  showOverlay(d.fromName, 'incoming call...', 'in', `
+    <button class="cbtn accept" onclick="acceptCall()">accept()</button>
+    <button class="cbtn reject" onclick="rejectCall()">reject()</button>`);
+}
+
+async function acceptCall() {
+  if (!callerInfo) return;
+  try { localStream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch { rejectCall(); alert('mic access denied'); return; }
+  buildPeerConnection(callerInfo.targetId);
+  if (pendingOffer) {
+    await pc.setRemoteDescription(new RTCSessionDescription(pendingOffer));
+    remoteDescSet = true; await flushIceQueue();
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    send({ type:'webrtc_answer', targetId: callerInfo.targetId, answer });
+    send({ type:'call_response', targetId: callerInfo.targetId, accepted: true });
+    pendingOffer = null;
+  }
+  closeOverlay(); showCallBar(callerInfo.targetName);
+}
+
+function rejectCall() {
+  if (callerInfo) {
+    send({ type:'call_response', targetId: callerInfo.targetId, accepted: false });
+    send({ type:'call_end', targetId: callerInfo.targetId });
+  }
+  callerInfo = null; pendingOffer = null; closeOverlay();
+}
+
+function onCallResponse(d) {
+  if (!d.accepted) { sysMsg('call rejected'); cleanPc(); closeOverlay(); return; }
+  closeOverlay();
+  if (callerInfo) showCallBar(callerInfo.targetName);
+}
+
+async function onOffer(d) {
+  pendingOffer = d.offer;
+  if (pc && !remoteDescSet) {
+    await pc.setRemoteDescription(new RTCSessionDescription(pendingOffer));
+    remoteDescSet = true; await flushIceQueue();
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    if (callerInfo) {
+      send({ type:'webrtc_answer', targetId: callerInfo.targetId, answer });
+      send({ type:'call_response', targetId: callerInfo.targetId, accepted: true });
+    }
+    pendingOffer = null;
+  }
+}
+
+async function onAnswer(d) {
+  if (!pc) return;
+  await pc.setRemoteDescription(new RTCSessionDescription(d.answer));
+  remoteDescSet = true; await flushIceQueue();
+}
+
+async function onIce(d) {
+  if (!d.candidate) return;
+  if (pc && remoteDescSet) {
+    try { await pc.addIceCandidate(new RTCIceCandidate(d.candidate)); } catch {}
+  } else {
+    iceCandidateQueue.push(d.candidate);
+  }
+}
+
+function toggleMute() {
+  if (!localStream) return;
+  isMuted = !isMuted;
+  localStream.getAudioTracks().forEach(t => { t.enabled = !isMuted; });
+  document.getElementById('mute-btn').textContent = isMuted ? 'unmute()' : 'mute()';
+}
+
+function endCall(silent = false) {
+  if (callerInfo && !silent) send({ type:'call_end', targetId: callerInfo.targetId });
+  cleanPc();
+  document.getElementById('remote-audio').srcObject = null;
+  document.getElementById('call-bar').classList.remove('visible');
+  isMuted = false; callerInfo = null; remoteDescSet = false;
+  iceCandidateQueue = []; pendingOffer = null;
+  if (!silent) sysMsg('call ended');
+}
+
+function cleanPc() {
+  if (pc) { pc.close(); pc = null; }
+  if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+}
+
+function showOverlay(name, status, dir, btns) {
+  document.getElementById('call-titlebar').textContent =
+    'cheetchat — ' + (dir==='in' ? 'incoming' : 'outgoing') + ' call';
+  document.getElementById('cav').textContent = name[0].toUpperCase();
+  document.getElementById('cname').textContent = name;
+  document.getElementById('cstatus').textContent = status;
+  document.getElementById('cactions').innerHTML = btns;
+  document.getElementById('overlay').classList.add('visible');
+}
+
+function closeOverlay() { document.getElementById('overlay').classList.remove('visible'); }
+
+function showCallBar(name) {
+  document.getElementById('call-bar-name').textContent = 'voice_call(' + name + ')';
+  document.getElementById('call-bar').classList.add('visible');
+}
+
+document.getElementById('name-input').addEventListener('keydown', e => { if (e.key==='Enter') joinChat(); });
+</script>
+</body>
+</html>
